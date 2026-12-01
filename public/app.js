@@ -193,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return true;
     } catch (e) {
       console.warn('Pending queue quota error:', e.message);
-      showSyncToast('error', 'พื้นที่เครื่องเต็ม! กรุณากด "โหลด CSV" สำรองไว้ทันที');
+      showSyncToast('error', 'Local storage full! Export CSV immediately.');
       return false;
     }
   }
@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!el.pendingQueueBanner || !el.pendingQueueText) return;
     if (q.length > 0) {
       el.pendingQueueBanner.style.display = 'flex';
-      el.pendingQueueText.textContent = `ค้างส่ง ${q.length} ทริป (${q.map(x => x.note || x.tripId).join(', ')}) — แตะส่งเข้า Drive`;
+      el.pendingQueueText.textContent = `${q.length} pending trip(s) (${q.map(x => x.note || x.tripId).join(', ')}) — Tap to sync Drive`;
     } else {
       el.pendingQueueBanner.style.display = 'none';
     }
@@ -272,7 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 1. Wi-Fi freshness
     if (el.healthWifi) {
       if (!state.lastTelemetryTime) {
-        el.healthWifi.textContent = '📶 Wi-Fi: รอ...';
+        el.healthWifi.textContent = '📶 Wi-Fi: Wait...';
         el.healthWifi.className = 'health-pill';
       } else {
         const wAge = Math.floor((now - state.lastTelemetryTime) / 1000);
@@ -283,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
           el.healthWifi.textContent = `📶 Wi-Fi: ${wAge}s`;
           el.healthWifi.className = 'health-pill health-warn';
         } else {
-          el.healthWifi.textContent = `📶 หลุด ${wAge}s`;
+          el.healthWifi.textContent = `📶 Lost ${wAge}s`;
           el.healthWifi.className = 'health-pill health-bad';
         }
       }
@@ -291,7 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 2. GPS freshness (tappable to wake GPS!)
     if (el.healthGps) {
       if (!state.lastGeoTime) {
-        el.healthGps.textContent = '📍 GPS: รอ...';
+        el.healthGps.textContent = '📍 GPS: Wait...';
         el.healthGps.className = 'health-pill health-btn health-warn';
       } else {
         const gAge = Math.floor((now - state.lastGeoTime) / 1000);
@@ -302,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
           el.healthGps.textContent = `📍 GPS: ${gAge}s`;
           el.healthGps.className = 'health-pill health-btn health-warn';
         } else {
-          el.healthGps.textContent = `🔄 GPS ค้าง ${gAge}s`;
+          el.healthGps.textContent = `🔄 GPS Stale ${gAge}s`;
           el.healthGps.className = 'health-pill health-btn health-bad';
         }
       }
@@ -324,13 +324,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const note = (state.tripNote || '').trim();
     const lastNote = localStorage.getItem(LAST_COMPLETED_NOTE_KEY) || '';
     if (!note) {
-      el.noteStatusBadge.textContent = '⚠️ ยังไม่ได้ใส่รหัสทริป';
+      el.noteStatusBadge.textContent = '⚠️ Missing Trip Note';
       el.noteStatusBadge.style.color = '#f59e0b';
     } else if (lastNote && note === lastNote) {
-      el.noteStatusBadge.textContent = '⚠️ ซ้ำกับทริปล่าสุด!';
+      el.noteStatusBadge.textContent = '⚠️ Duplicate of last trip!';
       el.noteStatusBadge.style.color = '#f43f5e';
     } else {
-      el.noteStatusBadge.textContent = '✓ พร้อมบันทึก';
+      el.noteStatusBadge.textContent = '✓ Ready';
       el.noteStatusBadge.style.color = '#10b981';
     }
   }
@@ -385,10 +385,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function updatePredictedModeUI() {
     if (el.predictedModeVal) {
       const modeIcons = {
-        still: '🛑 นิ่ง (STILL)',
-        walk: '🚶 เดิน (WALK)',
-        run: '🏃 วิ่ง (RUN)',
-        vehicle: '🚗 รถ (VEHICLE)'
+        still: '🛑 STILL',
+        walk: '🚶 WALK',
+        run: '🏃 RUN',
+        vehicle: '🚗 VEHICLE'
       };
       el.predictedModeVal.textContent = modeIcons[state.predictedMode] || state.predictedMode || '--';
     }
@@ -465,7 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function startGeoTracking(forceImmediateFix = false) {
     if (!('geolocation' in navigator)) {
-      el.gpsCoords.textContent = 'เบราว์เซอร์ไม่รองรับ GPS';
+      el.gpsCoords.textContent = 'GPS not supported';
       return;
     }
     if (geoRetryTimer) { clearTimeout(geoRetryTimer); geoRetryTimer = null; }
@@ -481,10 +481,10 @@ document.addEventListener('DOMContentLoaded', () => {
       (err) => {
         console.warn('Geolocation notice:', err.code, err.message);
         if (err.code === 1) {
-          el.gpsCoords.textContent = 'กรุณากดเปิดสิทธิ์ GPS';
+          el.gpsCoords.textContent = 'Please allow GPS permission';
         } else {
           // Timeout or transient unavailable: do NOT lock permanently; schedule clean restart
-          el.gpsCoords.textContent = 'กำลังค้นหาสัญญาณ GPS...';
+          el.gpsCoords.textContent = 'Acquiring GPS signal...';
           if (!geoRetryTimer) {
             geoRetryTimer = setTimeout(() => { geoRetryTimer = null; startGeoTracking(true); }, 3000);
           }
@@ -498,8 +498,8 @@ document.addEventListener('DOMContentLoaded', () => {
     el.healthGps.addEventListener('click', () => {
       geoHistory = [];
       startGeoTracking(true);
-      showSyncToast('loading', 'กำลังปลุกสัญญาณ GPS ใหม่...');
-      setTimeout(() => { if (isGpsFresh()) showSyncToast('success', 'GPS กลับมาทำงานปกติแล้ว'); }, 2500);
+      showSyncToast('loading', 'Re-acquiring GPS signal...');
+      setTimeout(() => { if (isGpsFresh()) showSyncToast('success', 'GPS lock restored'); }, 2500);
     });
   }
 
@@ -615,19 +615,19 @@ document.addEventListener('DOMContentLoaded', () => {
     // Color & Classification Tag
     if (rssi >= -50) {
       el.currentRssi.style.color = '#10b981';
-      el.signalTag.textContent = 'ดีเยี่ยม (EXCELLENT)';
+      el.signalTag.textContent = 'EXCELLENT';
       el.signalTag.className = 'rssi-status-tag tag-excellent';
     } else if (rssi >= -65) {
       el.currentRssi.style.color = '#06b6d4';
-      el.signalTag.textContent = 'ดี (GOOD)';
+      el.signalTag.textContent = 'GOOD';
       el.signalTag.className = 'rssi-status-tag tag-good';
     } else if (rssi >= -75) {
       el.currentRssi.style.color = '#f59e0b';
-      el.signalTag.textContent = 'ปานกลาง (FAIR)';
+      el.signalTag.textContent = 'FAIR';
       el.signalTag.className = 'rssi-status-tag tag-fair';
     } else {
       el.currentRssi.style.color = '#f43f5e';
-      el.signalTag.textContent = entry.rssi_source === 'browser_offline' ? 'ออฟไลน์ (GPS)' : 'อ่อน (POOR)';
+      el.signalTag.textContent = entry.rssi_source === 'browser_offline' ? 'OFFLINE (GPS)' : 'POOR';
       el.signalTag.className = 'rssi-status-tag tag-poor';
     }
 
@@ -636,7 +636,7 @@ document.addEventListener('DOMContentLoaded', () => {
       saveActiveTrip();
 
       // Update Stats Summary
-      el.totalSamples.textContent = `${state.logs.length} จุด [${state.selectedMode}]`;
+      el.totalSamples.textContent = `${state.logs.length} pts [${state.selectedMode}]`;
       const validRssiLogs = state.logs.filter(cur => (cur.rssi || -99) > -98);
       if (validRssiLogs.length > 0) {
         const totalRssi = validRssiLogs.reduce((acc, cur) => acc + (cur.rssi || 0), 0);
@@ -648,7 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // Pulse connection status
       el.connText.textContent = entry.rssi_source === 'browser_offline'
         ? `GPS #${state.logs.length}`
-        : `รับ #${state.logs.length}`;
+        : `RX #${state.logs.length}`;
       el.connPill.classList.add('recording');
     }
 
@@ -684,7 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (el.connPill) {
         el.connPill.classList.add('connected');
-        el.connText.textContent = state.logs.length > 0 ? `รับ #${state.logs.length}` : 'ออนไลน์';
+        el.connText.textContent = state.logs.length > 0 ? `RX #${state.logs.length}` : 'Online';
       }
 
       if (data && Array.isArray(data.logs)) {
@@ -701,7 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       if (el.connPill) {
         el.connPill.classList.remove('connected');
-        el.connText.textContent = state.isRecording ? `ออฟไลน์ #${state.logs.length}` : 'พร้อมรับข้อมูล';
+        el.connText.textContent = state.isRecording ? `Offline #${state.logs.length}` : 'Standby';
       }
     } finally {
       isPolling = false;
@@ -757,11 +757,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // 7. Reset Data
   function resetData() {
     state.logs = [];
-    el.totalSamples.textContent = '0 จุด';
+    el.totalSamples.textContent = '0 pts';
     el.avgRssi.textContent = '-- dBm';
     el.currentRssi.textContent = '--';
     el.currentRssi.style.color = 'var(--accent-cyan)';
-    el.signalTag.textContent = 'รอสัญญาณ';
+    el.signalTag.textContent = 'WAITING';
     el.signalTag.className = 'rssi-status-tag';
     el.currentSsid.textContent = '--';
     el.currentBssid.textContent = '--';
@@ -928,14 +928,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const queue = getPendingQueue();
     if (queue.length === 0) return;
     if (!navigator.onLine) {
-      if (!isSilent) showSyncToast('error', `ยังไม่มีอินเทอร์เน็ต (เก็บไว้ในเครื่องแล้ว ${queue.length} ทริป)`);
+      if (!isSilent) showSyncToast('error', `Offline: ${queue.length} trip(s) queued locally`);
       return;
     }
     isFlushingQueue = true;
     let uploaded = 0;
     try {
       for (const item of queue) {
-        showSyncToast('loading', `กำลังส่งทริปค้าง ${item.note || item.tripId} (${item.logs.length} จุด)...`);
+        showSyncToast('loading', `Syncing queued ${item.note || item.tripId} (${item.logs.length} pts)...`);
         const res = await uploadTripRecord(item);
         if (res.ok) {
           removePendingTrip(item.tripId);
@@ -946,9 +946,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const rem = getPendingQueue().length;
       if (uploaded > 0 && rem === 0) {
-        showSyncToast('success', `ส่งทริปค้างขึ้น Google Drive ครบแล้ว (${uploaded} ทริป) ✅`);
+        showSyncToast('success', `Synced all ${uploaded} queued trip(s) to Drive ✅`);
       } else if (rem > 0) {
-        showSyncToast('error', `ส่งได้ ${uploaded} ทริป — ยังค้างในเครื่อง ${rem} ทริป (ปลอดภัยไม่หาย)`);
+        showSyncToast('error', `Synced ${uploaded} — ${rem} trip(s) still queued safely`);
       }
     } finally {
       isFlushingQueue = false;
@@ -965,8 +965,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function syncToGoogleDrive(isSilent = false) {
     if (!state.gdriveWebhook) {
-      showSyncToast('error', 'ไม่ได้ตั้งค่า Webhook URL');
-      if (!isSilent) alert('กรุณาระบุ Google Apps Script Webhook URL ในส่วนตั้งค่าก่อน');
+      showSyncToast('error', 'Webhook URL not configured');
+      if (!isSilent) alert('Please set the Google Apps Script Webhook URL in Settings first.');
       return;
     }
 
@@ -975,13 +975,13 @@ document.addEventListener('DOMContentLoaded', () => {
         await flushPendingQueue(isSilent);
         return;
       }
-      if (!isSilent) alert('ไม่มีข้อมูลในรอบนี้ให้ส่งขึ้น Google Drive');
+      if (!isSilent) alert('No data in current trip to sync to Google Drive.');
       return;
     }
 
     if (el.btnSyncGdrive) {
       el.btnSyncGdrive.disabled = true;
-      el.btnSyncGdrive.innerHTML = '<span class="icon">⏳</span><span>กำลังส่ง...</span>';
+      el.btnSyncGdrive.innerHTML = '<span class="icon">⏳</span><span>Syncing...</span>';
     }
 
     const activeTrip = (state.tripId && state.tripId !== 'IDLE') ? state.tripId : ('TRIP-' + new Date().toISOString().slice(0, 10).replace(/-/g, ''));
@@ -1005,38 +1005,38 @@ document.addEventListener('DOMContentLoaded', () => {
     enqueuePendingTrip(tripRec);
 
     if (!navigator.onLine) {
-      showSyncToast('error', `ออฟไลน์: เก็บ ${payloadLogs.length} จุดไว้ในเครื่องแล้ว — กดแถบเหลืองเมื่อมีเน็ต`);
+      showSyncToast('error', `Offline: saved ${payloadLogs.length} pts locally — tap banner when online`);
       if (el.btnSyncGdrive) {
         el.btnSyncGdrive.disabled = false;
-        el.btnSyncGdrive.innerHTML = '<span class="icon">☁️</span><span>ซิงค์ Drive</span>';
+        el.btnSyncGdrive.innerHTML = '<span class="icon">☁️</span><span>Sync Drive</span>';
       }
       return;
     }
 
-    showSyncToast('loading', `กำลังอัปโหลด ${payloadLogs.length} จุดเข้า Google Drive...`);
+    showSyncToast('loading', `Uploading ${payloadLogs.length} pts to Google Drive...`);
     try {
       const res = await uploadTripRecord(tripRec);
       if (res.ok) {
         removePendingTrip(activeTrip);
         clearActiveTripStorage();
-        showSyncToast('success', `บันทึกเข้า Google Drive สำเร็จแล้ว (${payloadLogs.length} จุด)`);
+        showSyncToast('success', `Uploaded ${payloadLogs.length} pts to Google Drive`);
         if (!isSilent) {
-          alert(`✅ บันทึกสำเร็จ! ข้อมูล ${payloadLogs.length} จุดถูกส่งเข้า Google Drive เรียบร้อยแล้ว`);
+          alert(`✅ Saved! Uploaded ${payloadLogs.length} points to Google Drive.`);
         }
         // Also flush any older pending trips if online!
         if (getPendingQueue().length > 0) {
           await flushPendingQueue(true);
         }
       } else {
-        showSyncToast('error', `เน็ตขัดข้อง: เซฟไว้ในคิวเครื่องแล้ว (${getPendingQueue().length} ทริป) แตะแถบเหลืองส่งใหม่ได้`);
+        showSyncToast('error', `Network error: saved to local queue (${getPendingQueue().length} trip(s)). Tap banner to retry.`);
         if (!isSilent) {
-          alert(`⚠️ ส่งไม่สำเร็จ (${res.reason}) แต่ระบบบันทึกไว้ในคิวเครื่องแล้ว แตะแถบเหลืองเพื่อส่งใหม่เมื่อมีเน็ต`);
+          alert(`⚠️ Upload failed (${res.reason}), but trip is saved in local queue. Tap banner when online.`);
         }
       }
     } finally {
       if (el.btnSyncGdrive) {
         el.btnSyncGdrive.disabled = false;
-        el.btnSyncGdrive.innerHTML = '<span class="icon">☁️</span><span>ซิงค์ Drive</span>';
+        el.btnSyncGdrive.innerHTML = '<span class="icon">☁️</span><span>Sync Drive</span>';
       }
       updatePendingQueueUI();
     }
@@ -1044,7 +1044,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 10. UserID Management & Validation (Red = Empty/Invalid, Green = Valid Student ID)
   function updateServerUrlDisplay() {
-    const url = `${window.location.origin}/api/log?participant_id=${encodeURIComponent(state.participantId)}&rssi=[ความแรงสัญญาณ]&bssid=[BSSID]&ssid=[ชื่อ Wi-Fi]`;
+    const url = `${window.location.origin}/api/log?participant_id=${encodeURIComponent(state.participantId)}&rssi=[RSSI]&bssid=[BSSID]&ssid=[SSID]`;
     if (el.serverUrlDisplay) el.serverUrlDisplay.textContent = url;
   }
 
@@ -1055,14 +1055,14 @@ document.addEventListener('DOMContentLoaded', () => {
         el.participantInput.classList.remove('input-invalid');
         el.participantInput.classList.add('input-valid');
         if (el.idSavedBadge) {
-          el.idSavedBadge.textContent = '✓ บันทึกถาวร';
+          el.idSavedBadge.textContent = '✓ Saved';
           el.idSavedBadge.style.color = '#10b981';
         }
       } else {
         el.participantInput.classList.remove('input-valid');
         el.participantInput.classList.add('input-invalid');
         if (el.idSavedBadge) {
-          el.idSavedBadge.textContent = '⚠️ ระบุรหัสนักศึกษา';
+          el.idSavedBadge.textContent = '⚠️ Enter Student ID';
           el.idSavedBadge.style.color = '#ef4444';
         }
       }
@@ -1186,10 +1186,10 @@ document.addEventListener('DOMContentLoaded', () => {
     updateHealthStrip();
     if (withFeedback) {
       playModeTone(cleanMode);
-      showSyncToast('success', cleanMode === 'moto' ? 'สลับโหมด → 🛵 มอไซค์ (MOTO)' : 'สลับโหมด → 🚶 เดิน (WALK)');
+      showSyncToast('success', cleanMode === 'moto' ? 'Mode switched → 🛵 MOTO' : 'Mode switched → 🚶 WALK');
     }
     if (state.isRecording) {
-      el.totalSamples.textContent = `${state.logs.length} จุด [${state.selectedMode}]`;
+      el.totalSamples.textContent = `${state.logs.length} pts [${state.selectedMode}]`;
       saveActiveTrip();
     }
   }
@@ -1218,12 +1218,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const note = (state.tripNote || '').trim();
     const lastNote = localStorage.getItem(LAST_COMPLETED_NOTE_KEY) || '';
     if (!note) {
-      if (!confirm('⚠️ ยังไม่ได้กรอกรหัสทริป (note เช่น T08_R1_back)\nต้องการเริ่มบันทึกโดยไม่ใส่รหัสทริปหรือไม่?')) {
+      if (!confirm('⚠️ Trip note is empty (e.g., T08_R1_back).\nStart recording without a trip note?')) {
         if (el.tripNoteInput) el.tripNoteInput.focus();
         return;
       }
     } else if (lastNote && note === lastNote) {
-      if (!confirm(`⚠️ รหัสทริป "${note}" ซ้ำกับทริปที่เพิ่งเก็บเสร็จ!\nกด Cancel เพื่อเปลี่ยนรหัส หรือกด OK หากต้องการเก็บซ้ำ`)) {
+      if (!confirm(`⚠️ Trip note "${note}" duplicates the last trip!\nPress Cancel to change, or OK to record anyway.`)) {
         if (el.tripNoteInput) el.tripNoteInput.focus();
         return;
       }
@@ -1242,7 +1242,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.btnStop.style.display = 'flex';
 
     resetData();
-    el.totalSamples.textContent = `0 จุด [${state.selectedMode}]`;
+    el.totalSamples.textContent = `0 pts [${state.selectedMode}]`;
     startTimer(now);
     saveActiveTrip();
     requestWakeLock();
@@ -1259,7 +1259,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const elapsedSec = state.startTime ? Math.floor((Date.now() - state.startTime) / 1000) : 0;
     if (elapsedSec > 15) {
       const label = state.tripNote || state.tripId;
-      if (!confirm(`🛑 ยืนยันหยุดบันทึกทริป ${label} (${state.logs.length} จุด, ${Math.floor(elapsedSec / 60)}:${String(elapsedSec % 60).padStart(2, '0')} น.)?`)) {
+      if (!confirm(`🛑 Stop recording trip ${label} (${state.logs.length} pts, ${Math.floor(elapsedSec / 60)}:${String(elapsedSec % 60).padStart(2, '0')} min)?`)) {
         return;
       }
     }
@@ -1317,7 +1317,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 14. Export CSV (Instant Local Download - Clean 18 Core Research Columns)
   el.btnExport.addEventListener('click', () => {
     if (state.logs.length === 0) {
-      alert('ไม่มีข้อมูลในรอบนี้ กรุณากด START TRIP หรือกดทดสอบสัญญาณก่อน');
+      alert('No data recorded yet. Press START TRIP or Test Ping first.');
       return;
     }
     const headers = [
@@ -1423,7 +1423,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 16. Clear Data (Isolated to this participant)
   el.btnClear.addEventListener('click', async () => {
-    if (confirm('ต้องการล้างข้อมูลทั้งหมดในรอบนี้หรือไม่?')) {
+    if (confirm('Clear all telemetry data in current session?')) {
       try {
         const pId = encodeURIComponent(state.participantId || '');
         await fetchWithTimeout(`/api/log?action=clear&participant_id=${pId}`, { method: 'DELETE' }, 4000);
@@ -1460,13 +1460,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${window.location.origin}/api/log?participant_id=${encodeURIComponent(state.participantId)}&rssi=`;
   }
   if (el.serverUrlDisplay) {
-    el.serverUrlDisplay.textContent = `${window.location.origin}/api/log?participant_id=${encodeURIComponent(state.participantId)}&rssi=[ความแรงสัญญาณ]&bssid=[BSSID]&ssid=[ชื่อ Wi-Fi]`;
+    el.serverUrlDisplay.textContent = `${window.location.origin}/api/log?participant_id=${encodeURIComponent(state.participantId)}&rssi=[RSSI]&bssid=[BSSID]&ssid=[SSID]`;
   }
   if (el.btnCopyUrl) {
     el.btnCopyUrl.addEventListener('click', () => {
       navigator.clipboard.writeText(getIngestUrl()).then(() => {
-        el.btnCopyUrl.textContent = 'คัดลอกแล้ว ✓';
-        setTimeout(() => el.btnCopyUrl.textContent = 'คัดลอก', 1500);
+        el.btnCopyUrl.textContent = 'Copied ✓';
+        setTimeout(() => el.btnCopyUrl.textContent = 'Copy', 1500);
       });
     });
   }
@@ -1491,8 +1491,8 @@ document.addEventListener('DOMContentLoaded', () => {
       state.osVersion = iosVer ? `iOS ${iosVer[1].replace(/_/g, '.')}` : 'iOS 18.1';
 
       if (osIcon) osIcon.textContent = '🍎';
-      if (osTitle) osTitle.textContent = 'อุปกรณ์ Apple iOS (iPhone/iPad)';
-      if (osDesc) osDesc.textContent = 'แตะโหลดคำสั่งลัดเพื่อเริ่มส่งค่า Wi-Fi เข้าเว็บ';
+      if (osTitle) osTitle.textContent = 'Apple iOS Device (iPhone/iPad)';
+      if (osDesc) osDesc.textContent = 'Download iOS Shortcut to stream Wi-Fi RSSI';
       if (btnIos) btnIos.classList.add('highlight');
       if (btnAndroid) btnAndroid.style.opacity = '0.45';
     } else if (isAndroid) {
@@ -1503,8 +1503,8 @@ document.addEventListener('DOMContentLoaded', () => {
       state.osVersion = androidVer ? `Android ${androidVer[1]}` : 'Android';
 
       if (osIcon) osIcon.textContent = '🤖';
-      if (osTitle) osTitle.textContent = 'อุปกรณ์ Android';
-      if (osDesc) osDesc.textContent = 'แตะติดตั้ง APK เพื่อบันทึกข้อมูลในแอปได้ทันที (จบในแอปเดียว)';
+      if (osTitle) osTitle.textContent = 'Android Device';
+      if (osDesc) osDesc.textContent = 'Install standalone Android APK logger';
       if (btnAndroid) btnAndroid.classList.add('highlight');
       if (btnIos) btnIos.style.opacity = '0.45';
     } else {
@@ -1513,8 +1513,8 @@ document.addEventListener('DOMContentLoaded', () => {
       state.osVersion = 'iOS 18';
 
       if (osIcon) osIcon.textContent = '🍎';
-      if (osTitle) osTitle.textContent = 'เว็บแดชบอร์ดสำหรับ iOS';
-      if (osDesc) osDesc.textContent = 'เชื่อมต่อคำสั่งลัดบน iPhone เพื่อบันทึกข้อมูลเข้าสู่ระบบ';
+      if (osTitle) osTitle.textContent = 'iOS Web Dashboard';
+      if (osDesc) osDesc.textContent = 'Connect iPhone Shortcuts to stream Wi-Fi telemetry';
     }
   }
 
@@ -1547,11 +1547,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (el.tripNoteInput) el.tripNoteInput.value = state.tripNote;
       el.modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === state.selectedMode));
       if (el.posBtns) el.posBtns.forEach(b => b.classList.toggle('active', b.dataset.pos === state.phonePosition));
-      el.totalSamples.textContent = `${state.logs.length} จุด [${state.selectedMode}]`;
+      el.totalSamples.textContent = `${state.logs.length} pts [${state.selectedMode}]`;
       el.connPill.classList.add('recording');
       startTimer(state.startTime);
       requestWakeLock();
-      showSyncToast('success', `กู้คืนทริปเดิมอัตโนมัติ (${state.logs.length} จุด)`);
+      showSyncToast('success', `Auto-recovered active trip (${state.logs.length} pts)`);
     } catch (e) {
       clearActiveTripStorage();
     }
@@ -1566,7 +1566,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Protect an active recording from being accidentally overwritten by clicking a checklist link!
     if (state.isRecording) {
-      showSyncToast('error', `⚠️ กำลังอัดทริป ${state.tripNote || state.tripId} อยู่ — กด STOP ก่อนเริ่มทริปใหม่`);
+      showSyncToast('error', `⚠️ Already recording ${state.tripNote || state.tripId} — press STOP first`);
       return;
     }
 
@@ -1579,7 +1579,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (urlMode && (urlMode === 'walk' || urlMode === 'moto')) {
       setSelectedMode(urlMode, false);
     }
-    showSyncToast('success', `ตั้งค่าทริป ${state.tripNote} [${state.selectedMode}] พร้อมกด START`);
+    showSyncToast('success', `Configured ${state.tripNote} [${state.selectedMode}] — Ready to START`);
     // Clean URL query params so future reloads don't overwrite manual changes
     try {
       const cleanUrl = window.location.pathname;
